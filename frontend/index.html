@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DocMind</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f12;--bg2:#141720;--bg3:#1c2030;
+  --border:#ffffff12;--border2:#ffffff22;
+  --text:#e8eaf0;--muted:#6b7280;
+  --accent:#4ade80;--accent2:#22d3ee;--danger:#f87171;
+}
+html,body{height:100%;font-family:'IBM Plex Sans',sans-serif;font-size:14px;background:var(--bg);color:var(--text)}
+#app{display:flex;height:100vh;overflow:hidden}
+
+/* Sidebar */
+#sidebar{width:220px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#logo{padding:16px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:14px;color:var(--accent)}
+#upload-zone{margin:10px;border:1.5px dashed var(--border2);border-radius:8px;padding:12px;text-align:center;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);transition:border-color .15s,background .15s}
+#upload-zone:hover{border-color:var(--accent);background:#4ade8008}
+#upload-zone span{color:var(--accent);font-weight:600}
+#upload-status{margin:0 10px 6px;font-size:11px;font-family:'IBM Plex Mono',monospace;min-height:16px}
+#upload-input{display:none}
+.sec-label{padding:8px 16px 4px;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+#doc-list{flex:1;overflow-y:auto;padding:4px 8px}
+.doc-item{padding:6px 10px;border-radius:6px;cursor:pointer;font-size:11px;font-family:'IBM Plex Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid transparent;margin-bottom:3px;color:var(--muted)}
+.doc-item:hover{background:var(--bg3)}
+.doc-item.active-all{background:#4ade8015;color:var(--accent);border-color:#4ade8030}
+.doc-item.active-doc{background:#22d3ee15;color:var(--accent2);border-color:#22d3ee30}
+#scope{padding:10px 16px;border-top:1px solid var(--border);font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--muted)}
+
+/* Chat */
+#chat{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#messages{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+#messages::-webkit-scrollbar{width:4px}
+#messages::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+.msg-row{display:flex;gap:10px;align-items:flex-start}
+.msg-row.user{flex-direction:row-reverse}
+.avatar{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;margin-top:2px}
+.avatar.bot{background:var(--bg3);border:1px solid var(--border2);color:#9ca3af}
+.avatar.usr{background:#4ade8020;border:1px solid #4ade8040;color:var(--accent);font-family:'IBM Plex Mono',monospace}
+.bubble{max-width:78%;padding:10px 14px;line-height:1.6;font-size:13px;white-space:pre-wrap;word-break:break-word}
+.bubble.bot{background:var(--bg3);border:1px solid var(--border);border-radius:10px 10px 10px 3px}
+.bubble.user{background:#4ade8018;border:1px solid #4ade8030;border-radius:10px 10px 3px 10px}
+.sources{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.src-badge{font-size:10px;font-family:'IBM Plex Mono',monospace;padding:2px 8px;background:#22d3ee12;border:1px solid #22d3ee30;border-radius:4px;color:var(--accent2)}
+.cursor{display:inline-block;width:2px;height:13px;background:var(--accent);margin-left:2px;vertical-align:middle;animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* Input */
+#input-row{padding:14px 20px;border-top:1px solid var(--border);background:var(--bg2);display:flex;gap:10px;align-items:flex-end}
+#question{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;color:var(--text);font-size:13px;font-family:'IBM Plex Sans',sans-serif;resize:none;outline:none;line-height:1.5;max-height:120px}
+#question:focus{border-color:var(--accent2)}
+#send-btn{padding:10px 18px;border-radius:8px;border:none;background:var(--accent);color:#000;font-size:12px;font-family:'IBM Plex Mono',monospace;font-weight:600;cursor:pointer;transition:opacity .15s}
+#send-btn:disabled{opacity:.4;cursor:default}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div id="logo">⬡ DocMind</div>
+    <div id="upload-zone" onclick="document.getElementById('upload-input').click()">
+      <span>+ upload</span> PDF or TXT<br>drag or click
+    </div>
+    <input id="upload-input" type="file" accept=".pdf,.txt"/>
+    <div id="upload-status"></div>
+    <div class="sec-label">Documents</div>
+    <div id="doc-list">
+      <div class="doc-item active-all" data-id="all" onclick="selectDoc(this)">all documents</div>
+    </div>
+    <div id="scope">scope: all docs</div>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat">
+    <div id="messages">
+      <div class="msg-row">
+        <div class="avatar bot">⬡</div>
+        <div class="bubble bot">Hello! Upload a PDF or TXT file and ask me anything about it.</div>
+      </div>
+    </div>
+    <div id="input-row">
+      <textarea id="question" rows="1" placeholder="Ask a question about your documents…"></textarea>
+      <button id="send-btn" onclick="sendMessage()">send →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedDocId = null;
+let loading = false;
+
+// ── Upload ──────────────────────────────────────────────
+const uploadInput = document.getElementById('upload-input');
+const uploadZone = document.getElementById('upload-zone');
+const uploadStatus = document.getElementById('upload-status');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.borderColor = 'var(--accent)'; });
+uploadZone.addEventListener('dragleave', () => { uploadZone.style.borderColor = 'var(--border2)'; });
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.style.borderColor = 'var(--border2)'; uploadFile(e.dataTransfer.files[0]); });
+uploadInput.addEventListener('change', e => uploadFile(e.target.files[0]));
+
+async function uploadFile(file) {
+  if (!file) return;
+  if (!file.name.match(/\.(pdf|txt)$/i)) {
+    setStatus('Only PDF or TXT files.', false); return;
+  }
+  setStatus('indexing…', null);
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await fetch('/upload', { method: 'POST', body: fd });
+
+    // FIX: read as text first, then parse — avoids "Unexpected end of JSON input"
+    // when the server returns an empty or malformed body on errors
+    const text = await r.text();
+    const d = text ? JSON.parse(text) : {};
+
+    if (r.ok && d.doc_id) {
+      setStatus(`✓ ${d.filename} — ${d.chunks} chunks`, true);
+      addDocToList(d.doc_id, d.filename);
+    } else {
+      setStatus(d.detail || 'Upload failed.', false);
+    }
+  } catch (e) {
+    setStatus('Server error: ' + e.message, false);
+  }
+  uploadInput.value = '';
+}
+
+function setStatus(msg, ok) {
+  uploadStatus.textContent = msg;
+  uploadStatus.style.color = ok === true ? 'var(--accent)' : ok === false ? 'var(--danger)' : 'var(--accent2)';
+}
+
+function addDocToList(docId, filename) {
+  const list = document.getElementById('doc-list');
+  const el = document.createElement('div');
+  el.className = 'doc-item';
+  el.dataset.id = docId;
+  el.title = filename;
+  el.textContent = filename;
+  el.onclick = () => selectDoc(el);
+  list.appendChild(el);
+}
+
+function selectDoc(el) {
+  document.querySelectorAll('.doc-item').forEach(d => d.className = 'doc-item');
+  if (el.dataset.id === 'all') {
+    el.className = 'doc-item active-all';
+    selectedDocId = null;
+    document.getElementById('scope').textContent = 'scope: all docs';
+  } else {
+    el.className = 'doc-item active-doc';
+    selectedDocId = el.dataset.id;
+    document.getElementById('scope').textContent = 'scope: ' + el.title;
+  }
+}
+
+// ── Chat ────────────────────────────────────────────────
+const messagesEl = document.getElementById('messages');
+const questionEl = document.getElementById('question');
+const sendBtn = document.getElementById('send-btn');
+
+questionEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+function addMessage(role, text, sources) {
+  const row = document.createElement('div');
+  row.className = 'msg-row' + (role === 'user' ? ' user' : '');
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar ' + (role === 'user' ? 'usr' : 'bot');
+  avatar.textContent = role === 'user' ? 'u' : '⬡';
+
+  const wrap = document.createElement('div');
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + (role === 'user' ? 'user' : 'bot');
+  bubble.textContent = text;
+  wrap.appendChild(bubble);
+
+  if (sources && sources.length) {
+    const srcRow = document.createElement('div');
+    srcRow.className = 'sources';
+    sources.forEach(s => {
+      const b = document.createElement('span');
+      b.className = 'src-badge';
+      b.textContent = s;
+      srcRow.appendChild(b);
+    });
+    wrap.appendChild(srcRow);
+  }
+
+  row.appendChild(avatar);
+  row.appendChild(wrap);
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return bubble;
+}
+
+async function sendMessage() {
+  const q = questionEl.value.trim();
+  if (!q || loading) return;
+  questionEl.value = '';
+  loading = true;
+  sendBtn.disabled = true;
+
+  addMessage('user', q);
+
+  const botBubble = addMessage('bot', '');
+  const cursor = document.createElement('span');
+  cursor.className = 'cursor';
+  botBubble.appendChild(cursor);
+
+  try {
+    const res = await fetch('/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q, doc_id: selectedDocId })
+    });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', fullText = '', sources = [];
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const data = line.slice(6);
+        if (data === '[DONE]') continue;
+        if (data.startsWith('__SOURCES__:')) {
+          sources = data.slice(12).split(',').filter(Boolean);
+        } else {
+          fullText += data;
+          botBubble.textContent = fullText;
+          botBubble.appendChild(cursor);
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+      }
+    }
+
+    botBubble.textContent = fullText;
+    if (sources.length) {
+      const srcRow = document.createElement('div');
+      srcRow.className = 'sources';
+      sources.forEach(s => {
+        const b = document.createElement('span');
+        b.className = 'src-badge';
+        b.textContent = s;
+        srcRow.appendChild(b);
+      });
+      botBubble.parentElement.appendChild(srcRow);
+    }
+  } catch (e) {
+    botBubble.textContent = 'Error: ' + e.message;
+    botBubble.style.color = 'var(--danger)';
+  }
+
+  loading = false;
+  sendBtn.disabled = false;
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+</script>
+</body>
+</html>
