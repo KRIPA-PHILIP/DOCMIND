@@ -3,7 +3,7 @@ import io
 import uuid
 from sentence_transformers import SentenceTransformer
 import PyPDF2
-from backend.vector_store import store_chunks
+from backend.vectorstore.qdrant_store import store_chunks
 
 _model = None
 

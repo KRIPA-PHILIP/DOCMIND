@@ -222,7 +222,7 @@ async function sendMessage() {
     const res = await fetch('/query', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, doc_id: selectedDocId })
+      body: JSON.stringify({ question: q, doc_id: selectedDocId, session_id: "user1" })
     });
 
     const reader = res.body.getReader();
