@@ -3,7 +3,9 @@ from __future__ import annotations
 import os
 from litellm import completion
 
+from backend.guardrails.guardrails import is_safe_query
 from backend.retrieval.retriever import retrieve
+from backend.compression.compressor import compress_chunks
 from backend.history.chat_history import save_chat
 
 from backend.memory.query_context import (
@@ -37,6 +39,8 @@ def build_prompt(question, chunks):
         for c in chunks
     )
 
+    print(f"\nPROMPT SIZE: {len(context)} characters")
+
     return [
         {
             "role": "system",
@@ -60,7 +64,7 @@ def stream_answer(
     # Get conversation history
     history = get_history(session_id)
 
-    # Rewrite follow-up questions
+    # Rewrite follow-up question
     rewritten_question = rewrite_question(
         question,
         history
@@ -75,6 +79,11 @@ def stream_answer(
         question
     )
 
+    # Guardrail check
+    if not is_safe_query(question):
+        yield "I can only answer questions related to the uploaded documents."
+        return
+
     # Retrieve chunks
     chunks = retrieve(
         rewritten_question,
@@ -85,12 +94,24 @@ def stream_answer(
         yield "No relevant documents found. Please upload a document first."
         return
 
+    print("\n===== BEFORE COMPRESSION =====")
+    for i, chunk in enumerate(chunks, start=1):
+        print(f"Chunk {i}: {len(chunk['text'])} chars")
+
+    # Compress chunks
+    chunks = compress_chunks(chunks)
+
+    print("\n===== AFTER COMPRESSION =====")
+    for i, chunk in enumerate(chunks, start=1):
+        print(f"Chunk {i}: {len(chunk['text'])} chars")
+
+    # Build prompt
     messages = build_prompt(
         rewritten_question,
         chunks
     )
 
-    print(f"MODEL = {MODEL}")
+    print(f"\nMODEL = {MODEL}")
     print("Calling LLM...")
 
     response = completion(
